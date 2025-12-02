@@ -1,0 +1,82 @@
+---
+title: "NYPD Shooting Data"
+author: "D.Bates"
+date: "2025-11-19"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r load-data}
+# Load required libraries
+library(readr)
+library(dplyr)
+library(lubridate)
+library(ggplot2)
+
+# Read the dataset from the NYC open data URL
+data <- read_csv("https://data.cityofnewyork.us/api/views/833y-fsy8/rows.csv?accessType=DOWNLOAD")
+```
+
+```{r clean-data}
+# Remove unneeded columns
+data <- data %>% 
+  select(-Lon_Lat, -LOC_CLASSFCTN_DESC)
+
+
+data$BORO <- as.factor(data$BORO)
+
+data <- data %>%
+select( -Latitude, -Longitude)
+
+data$OCCUR_DATE <- mdy(data$OCCUR_DATE)
+data_dates <- data %>% filter(!is.na(OCCUR_DATE))
+
+str(data)
+```
+
+```{r summary}
+summary(data)
+```
+There are several missing values are in OCCUR_Date, which will not be included in visualizations using the date. Since none of my visualizations use jurisdiction code, those values will be kept.    
+
+
+```{r plot-borough, echo=FALSE, fig.cap="Figure 1: Number of Shooting Incidents by Borough"}
+ggplot(data, aes(x=BORO)) +
+  geom_bar(fill="steelblue") +
+  labs(x="Borough", y="Count") +
+  theme_minimal()
+```
+**Analysis:**
+Brooklyn has the most shootings, with Staten Island having the least by a large margin
+
+```{r plot-date, echo=FALSE, fig.cap="Distribution of Shooting Incidents Over Time", message=FALSE, warning=FALSE}
+# Only include rows with OCCUR_DATE
+daily_counts <- data %>%
+filter(!is.na(OCCUR_DATE)) %>%
+group_by(OCCUR_DATE) %>%
+summarise(count = n())
+ggplot(daily_counts, aes(x=OCCUR_DATE, y=count)) +
+geom_point(alpha=0.5, color="darkred") +
+geom_smooth(method="lm", color="blue", se=TRUE) +
+labs(title="Trend of Shooting Incidents Over Time",
+x="Year",
+y="Number of Incidents") +
+theme_minimal()
+```
+
+```{r plot-perp, echo=FALSE, fig.cap="Figure 3: Perpetrator Age Group by Sex"}
+# Only include rows with non-missing PERP_AGE_GROUP and PERP_SEX
+data_perp <- data %>% filter(!is.na(PERP_AGE_GROUP), !is.na(PERP_SEX))
+
+ggplot(data_perp, aes(x=PERP_AGE_GROUP, fill=PERP_SEX)) +
+  geom_bar(position="dodge") +
+  labs(x="Age Group", y="Count") +
+  theme_minimal()
+```
+**Analysis:** 
+Most "perpetrators" are between 24 and 44, with males being the dominant sex.
+
+***Conclusion:***
+This project analyzes shooting incidents in New York City by cleaning the data, and then creating 3 visualizations: incidents by borough, incidents over time, and age/sex groupings by incident.  
+The bias in this data comes from the fact that the data only includes reported incidents, and there lies a chance for unreported incidents that change the data.  Additionally, there was a large portion of data lacking a date, which could change the second visualization.  Personally, by drawing summaries directly from the visualization (and thus the data) and noting the missing data and its potential effects, I mitigated any personal bias I may have.  
